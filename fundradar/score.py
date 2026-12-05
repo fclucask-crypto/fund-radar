@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from datetime import date
 
 from .formd import Filing, fund_number, manager_key
@@ -27,6 +28,12 @@ def _days_since(iso: str, today: date) -> int | None:
         return None
 
 
+def looks_like_spv(name: str) -> bool:
+    """Single-deal vehicles: 'Acme Robotics 2026 LLC', 'XYZ Ventures - Stripe SPV'."""
+    n = name.lower()
+    return bool(re.search(r"\b20[2-3]\d\b", n)) and not re.search(r"\bfund\b", n)
+
+
 def reject_reason(f: Filing, p: Profile, today: date) -> str | None:
     if f.is_amendment and not p.amendments:
         return "amendment"
@@ -37,6 +44,8 @@ def reject_reason(f: Filing, p: Profile, today: date) -> str | None:
     name = f.name.lower()
     if any(k in name for k in p.exclude_name_keywords):
         return "excluded name"
+    if p.exclude_spvs and looks_like_spv(f.name):
+        return "single-deal SPV"
     if f.offering is None:
         if not p.include_indefinite:
             return "indefinite size"
@@ -67,15 +76,23 @@ def score(f: Filing, p: Profile, today: date) -> None:
         why.append("open-ended raise")
 
     num = fund_number(f.name)
-    if num == 1:
+    if num == 1 and "continuation" not in f.name.lower():
         pts += w["first_fund"]
         why.append("first fund (Fund I): a new manager building its back office")
     elif num is None and f.is_fund and f.recently_formed:
         pts += w["first_fund"] * 0.5
         why.append("new fund vehicle")
-    elif num and num >= 2:
+    elif num and num <= 3:
         pts += w["first_fund"] * 0.25
-        why.append(f"established manager raising Fund {num}")
+        why.append(f"emerging manager raising Fund {num}")
+    lname = f.name.lower()
+    big = next((m for m in p.large_managers if re.search(rf"\b{re.escape(m)}\b", lname)), None)
+    if big:
+        pts -= w.get("established", 0)
+        why.append(f"large established manager ({big.title()}): likely has its vendors")
+    elif num and num >= 4:
+        pts -= w.get("established", 0) * 0.6
+        why.append(f"established manager on Fund {num}")
 
     if f.year_of_inc and f.year_of_inc >= today.year - 1:
         pts += w["new_vehicle"]
@@ -108,7 +125,7 @@ def score(f: Filing, p: Profile, today: date) -> None:
 
     bonus = p.kind_bonus.get(f.kind.lower(), 0)
     pts += bonus
-    f.score = round(min(100.0, pts), 1)
+    f.score = round(max(0.0, min(100.0, pts)), 1)
     f.reasons = why
 
 

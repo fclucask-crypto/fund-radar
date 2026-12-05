@@ -96,11 +96,29 @@ class Ranking(unittest.TestCase):
         leads, _ = rank(self.filings, load(ROOT / "profiles/startups-raising-ny.toml"), TODAY)
         self.assertEqual([f.name for f in leads], ["Ledgerly, Inc."])
 
+    def test_large_manager_scores_lower(self):
+        p = load(ROOT / "profiles/new-funds-ny.toml")
+        small = fixture("fund_i.xml", "s1")
+        big = fixture("fund_i.xml", "b1")
+        big.name = "Blackstone Capital Partners IX, L.P."
+        leads, _ = rank([small, big], p, TODAY)
+        by = {f.name: f.score for f in leads}
+        self.assertGreater(by["Hudson Line Capital Fund I, L.P."], by["Blackstone Capital Partners IX, L.P."] + 20)
+
     def test_dedupes_by_accession(self):
         twice = [fixture("fund_i.xml", "same"), fixture("fund_i.xml", "same")]
         leads, _ = rank(twice, load(ROOT / "profiles/new-funds-ny.toml"), TODAY)
         self.assertEqual(len(leads), 1)
         self.assertEqual(leads[0].vehicles, 1)
+
+
+class Spv(unittest.TestCase):
+    def test_looks_like_spv(self):
+        from fundradar.score import looks_like_spv
+        self.assertTrue(looks_like_spv("APV ILND 2026 LLC"))
+        self.assertTrue(looks_like_spv("LCV Carbon Arc 2026 LLC"))
+        self.assertFalse(looks_like_spv("Hudson Line Capital Fund I, L.P."))
+        self.assertFalse(looks_like_spv("Acme 2026 Fund, L.P."))
 
 
 class Index(unittest.TestCase):

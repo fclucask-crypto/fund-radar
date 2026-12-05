@@ -19,9 +19,11 @@ class Profile:
     amendments: bool = False                                 # include D/A filings
     max_first_sale_age_days: int | None = None
     exclude_name_keywords: list[str] = field(default_factory=list)
+    exclude_spvs: bool = False
     # Scoring weights (points; total is capped at 100)
     weights: dict[str, float] = field(default_factory=dict)
     kind_bonus: dict[str, float] = field(default_factory=dict)
+    large_managers: list[str] = field(default_factory=list)  # names that mean an established firm
 
 
 DEFAULT_WEIGHTS = {
@@ -32,6 +34,7 @@ DEFAULT_WEIGHTS = {
     "institutional": 10,    # 3(c)(7) or a $1M+ minimum: institutional investors
     "placement_agent": 5,   # paying a placement agent: a serious, marketed raise
     "new_vehicle": 10,      # vehicle formed this year or last
+    "established": 15,      # penalty: Fund IV+ or a known large manager (has its vendors)
 }
 
 
@@ -51,6 +54,8 @@ def load(path: str | Path) -> Profile:
         amendments=bool(flt.get("amendments", False)),
         max_first_sale_age_days=flt.get("max_first_sale_age_days"),
         exclude_name_keywords=[k.lower() for k in flt.get("exclude_name_keywords", [])],
+        exclude_spvs=bool(flt.get("exclude_spvs", False)),
         weights=weights,
         kind_bonus={k.lower(): float(v) for k, v in data.get("kind_bonus", {}).items()},
+        large_managers=[m.lower() for m in data.get("large_managers", {}).get("names", [])],
     )

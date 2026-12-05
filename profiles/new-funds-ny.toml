@@ -19,8 +19,22 @@ amendments = false             # new raises only
 max_first_sale_age_days = 180
 # Real estate, single-asset and co-invest SPVs rarely buy fund software
 exclude_name_keywords = ["real estate", "realty", "property", "properties", "co-invest",
-                         "coinvest", "spv", "series ", "a series of"]
+                         "coinvest", "co invest", "spv", "series ", "a series of",
+                         # Wealth-platform feeders into big funds, and fund restructurings
+                         "access fund", "icapital", "cais ", "moonfare", "continuation"]
+# Single-deal SPVs ("Acme Robotics 2026 LLC"): a year in the name and no "fund"
+exclude_spvs = true
 
 [kind_bonus]
 "Private Equity Fund" = 5
 "Venture Capital Fund" = 5
+
+# Household-name managers already have their administrators and banks. They
+# stay on the list but score lower than emerging managers.
+[large_managers]
+names = ["blackstone", "kkr", "apollo", "carlyle", "tpg", "blue owl", "ares", "brookfield",
+         "macquarie", "goldman sachs", "west street", "morgan stanley", "j.p. morgan", "jpmorgan",
+         "neuberger", "hps", "warburg pincus", "general atlantic", "bain capital", "advent",
+         "l catterton", "vista", "thoma bravo", "silver lake", "insight", "tiger global",
+         "coatue", "blackrock", "pimco", "oaktree", "golub", "sixth street", "stonepeak",
+         "american industrial partners", "hamilton lane", "stepstone", "pantheon", "lexington"]

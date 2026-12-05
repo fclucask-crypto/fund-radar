@@ -61,7 +61,9 @@ class Names(unittest.TestCase):
 
     def test_fund_number(self):
         cases = {"Acme Fund I, L.P.": 1, "Acme Ventures Fund III, L.P.": 3, "Acme Fund IV LP": 4,
-                 "Acme Fund 2, LLC": 2, "Acme Opportunities LP": None, "Acme Fund IX": 9}
+                 "Acme Fund 2, LLC": 2, "Acme Opportunities LP": None, "Acme Fund IX": 9,
+                 "Staple Street Capital IV, L.P.": 4, "22C Capital III Plus, L.P.": 3,
+                 "Acme Partners II-A, L.P.": 2, "Acme Capital Management LLC": None}
         for name, n in cases.items():
             self.assertEqual(formd.fund_number(name), n, name)
 

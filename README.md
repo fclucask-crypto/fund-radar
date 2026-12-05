@@ -8,6 +8,11 @@ with the SEC within 15 days of its first sale. The filings are public and
 structured: who is raising, how much, how much is left, when the first close
 happened, the investor type, and the executives behind it.
 
+![Fund Radar report: new private funds raising in New York, one week of real SEC filings](docs/report.png)
+
+*A real week of SEC filings (Nov 29 – Dec 5, 2026): 903 Form Ds narrowed to 31
+New York fund leads, ranked, with the reasons behind each score.*
+
 Sales teams that sell to new funds (fund administrators, fund banking, LP
 portals, cap-table and research software, data providers, law and audit firms)
 mostly read these by hand. Fund Radar reads every new filing, keeps the ones

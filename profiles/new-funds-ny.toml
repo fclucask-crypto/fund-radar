@@ -21,7 +21,9 @@ max_first_sale_age_days = 180
 exclude_name_keywords = ["real estate", "realty", "property", "properties", "co-invest",
                          "coinvest", "co invest", "spv", "series ", "a series of",
                          # Wealth-platform feeders into big funds, and fund restructurings
-                         "access fund", "icapital", "cais ", "moonfare", "continuation"]
+                         "access fund", "icapital", "cais ", "moonfare", "continuation",
+                         # Short-term financing vehicles, not funds
+                         "warehouse"]
 # Single-deal SPVs ("Acme Robotics 2026 LLC"): a year in the name and no "fund"
 exclude_spvs = true
 

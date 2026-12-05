@@ -126,7 +126,13 @@ def score(f: Filing, p: Profile, today: date) -> None:
     bonus = p.kind_bonus.get(f.kind.lower(), 0)
     pts += bonus
     f.score = round(max(0.0, min(100.0, pts)), 1)
-    f.reasons = why
+    # Lead with the strongest selling point, not the order the checks ran in
+    order = ("first fund", "new fund vehicle", "emerging manager", "first close", "first sale",
+             "pre-launch", "still to raise", "institutional", "minimum", "placement agent",
+             "raise", "open-ended", "entity formed", "established", "large established")
+    def rank_reason(r: str) -> int:
+        return next((i for i, k in enumerate(order) if r.startswith(k) or k in r.split(":")[0]), len(order))
+    f.reasons = sorted(why, key=rank_reason)
 
 
 def rank(filings: list[Filing], p: Profile, today: date | None = None

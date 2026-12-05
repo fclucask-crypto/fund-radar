@@ -197,8 +197,9 @@ def manager_key(name: str) -> str:
 
 
 def fund_number(name: str) -> int | None:
-    """'Acme Ventures Fund III, L.P.' -> 3. None if the name has no number."""
-    m = re.search(rf"\bfund\s+({_ROMAN})\b", name, re.I)
+    """'Acme Ventures Fund III, L.P.' or 'Acme Capital IV, L.P.' -> number. None if none."""
+    m = re.search(rf"\b(?:fund|capital|partners|ventures|opportunities|growth|equity|investors)"
+                  rf"\s+({_ROMAN})\b(?![.'])", name, re.I)
     if not m:
         return None
     tok = m.group(1).lower()

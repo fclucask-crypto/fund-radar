@@ -71,6 +71,8 @@ class Names(unittest.TestCase):
         self.assertEqual(money(250e6), "$250M")
         self.assertEqual(money(2.5e6), "$2.5M")
         self.assertEqual(money(1.2e9), "$1.2B")
+        self.assertEqual(money(500e9), "$500B")
+        self.assertEqual(money(3.1e12), "$3.1T")
         self.assertEqual(money(None), "Indefinite")
 
 
@@ -193,6 +195,145 @@ class Email(unittest.TestCase):
             body = msg.get_body(("html",)).get_content()
             self.assertIn("Hudson Line Capital Fund I", body)
             self.assertIn("first fund", body)
+
+
+ROSTER_COLS = ["Organization CRD#", "Primary Business Name", "Legal Name", "Main Office City",
+               "Main Office State", "Website Address", "SEC Status Effective Date", "5A", "5F(2)(c)",
+               "Count of Private Funds - 7B(1)", "Total number of Hedge funds", "Total number of PE funds",
+               "Total number of VC funds", "Total number of Real Estate funds", "Total number of Other funds",
+               "Total Gross Assets of Private Funds"]
+
+
+def roster_zip(rows):
+    import csv, io, zipfile
+    text = io.StringIO()
+    w = csv.writer(text)
+    w.writerow(ROSTER_COLS)
+    for r in rows:
+        w.writerow([r.get(c, "") for c in ROSTER_COLS])
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("roster.csv", text.getvalue().encode("latin-1"))
+    return buf.getvalue()
+
+
+ADV_DIR = "/files/investment/data/other/information-about-registered-investment-advisers-exempt-reporting-advisers/"
+SEARCH = """<feed><company-info><cik>0009990011</cik><conformed-name>HUDSON LINE CAPITAL FUND I, L.P.</conformed-name></company-info>
+<company-info><cik>0009990012</cik><conformed-name>Hudson Line Capital Fund II, L.P.</conformed-name></company-info>
+<company-info><cik>0009990013</cik><conformed-name>Hudson Line Capital Fund III, L.P.</conformed-name></company-info>
+<company-info><cik>0009990099</cik><conformed-name>Hudson Line Capital Partners Holdings LLC</conformed-name></company-info></feed>"""
+
+
+def cik_feed(acc, filed):
+    return (f"<feed><entry><content><accession-number>{acc}</accession-number>"
+            f"<filing-date>{filed}</filing-date><filing-type>D</filing-type></content></entry></feed>")
+
+
+class EnrichEdgar(Edgar):
+    """Serves an adviser roster and EDGAR search feeds."""
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.registered = roster_zip([
+            {"Organization CRD#": "111", "Primary Business Name": "HUDSON LINE CAPITAL MANAGEMENT LLC",
+             "Main Office City": "NEW YORK", "Main Office State": "NY", "Website Address": "https://www.hudsonline.example",
+             "SEC Status Effective Date": "03/01/2025", "5A": "9", "5F(2)(c)": "300000000",
+             "Count of Private Funds - 7B(1)": "2", "Total number of PE funds": "2"},
+            {"Organization CRD#": "222", "Primary Business Name": "Bowery Partners LLC", "Main Office State": "CT",
+             "Count of Private Funds - 7B(1)": "4", "Total number of Real Estate funds": "4"}])
+        self.exempt = roster_zip([
+            {"Organization CRD#": "333", "Primary Business Name": "Hudson Ventures LLC", "Main Office State": "CA",
+             "Total number of VC funds": "3"}])
+
+    def get(self, url, cache_name=None, retries=3, timeout=30):
+        if url.endswith("exempt-reporting-advisers"):
+            return (f'<a href="{ADV_DIR}ia120126-exempt.zip">x</a><a href="{ADV_DIR}ia120126.zip">y</a>').encode()
+        if url.endswith("ia120126.zip"):
+            return self.registered
+        if url.endswith("ia120126-exempt.zip"):
+            return self.exempt
+        if "company=" in url:
+            return SEARCH.encode()
+        if "CIK=9990011" in url:
+            return cik_feed("0009990011-14-000001", "2014-05-02").encode()
+        if "CIK=9990012" in url:
+            return cik_feed("0009990012-20-000001", "2020-06-10").encode()
+        if "9990011/000999001114000001" in url:
+            return (FIX / "fund_i.xml").read_bytes().replace(b"250000000", b"80000000")
+        if "9990012/000999001220000001" in url:
+            return (FIX / "fund_i.xml").read_bytes().replace(b"250000000", b"150000000")
+        return None
+
+
+class Enrich(unittest.TestCase):
+    def setUp(self):
+        from fundradar.enrich import AdviserIndex
+        self.tmp = tempfile.TemporaryDirectory()
+        self.sec = EnrichEdgar(Path(self.tmp.name), ua="Fund Radar test@example.com")
+        self.index = AdviserIndex(self.sec).load()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_loads_both_rosters(self):
+        # The SEC folder name contains "exempt"; the registered file must still be found
+        self.assertEqual(self.index.months, ["ia120126.zip", "ia120126-exempt.zip"])
+
+    def test_name_keys_and_entities(self):
+        from fundradar.enrich import entity_name, name_keys
+        self.assertEqual(name_keys("CP Capital Management LLC"), {"cp capital management", "cp capital", "cp"})
+        self.assertEqual(entity_name("N/a Blue Owl Real Estate Debt Advisors"), "Blue Owl Real Estate Debt Advisors")
+        self.assertEqual(entity_name("General Partner of the General Partner Acme GP LLC"), "Acme GP LLC")
+        self.assertEqual(entity_name("Nathan Smith"), "Nathan Smith")
+
+    def test_matches_manager(self):
+        f = fixture("fund_i.xml")
+        f.manager = formd.manager_key(f.name)
+        a = self.index.match(f)
+        self.assertEqual((a.name, a.crd, a.site), ("Hudson Line Capital Management LLC", "111", "hudsonline.example"))
+        self.assertEqual(a.url, "https://adviserinfo.sec.gov/firm/summary/111")
+
+    def test_rejects_wrong_kind_of_firm(self):
+        f = fixture("fund_i.xml")
+        f.name, f.fund_type, f.people = "Bowery Partners Fund I, L.P.", "Venture Capital Fund", []
+        f.manager = formd.manager_key(f.name)
+        self.assertIsNone(self.index.match(f))      # a Connecticut real estate firm, not this VC fund
+
+    def test_one_word_trim_not_indexed(self):
+        self.assertNotIn("hudson", self.index.by_key)   # "Hudson Ventures" must not answer for "Hudson ..."
+
+    def test_fund_history_and_scoring(self):
+        from fundradar.enrich import enrich
+        from fundradar.report import manager_line, row
+        from fundradar.score import apply_enrichment
+        f = fixture("fund_i.xml")
+        f.name = "Hudson Line Capital Fund III, L.P."
+        leads, _ = rank([f], load(ROOT / "profiles/new-funds-ny.toml"), TODAY)
+        before = leads[0].score
+        enrich(leads, self.sec)
+        lead = leads[0]
+        self.assertEqual([(p.number, p.filed, p.offering) for p in lead.prior_funds],
+                         [(1, "2014-05-02", 80e6), (2, "2020-06-10", 150e6)])
+        apply_enrichment(lead, TODAY)
+        self.assertGreater(lead.score, before)
+        self.assertTrue(lead.reasons[0].startswith("growing manager: Fund 2 was $150M"))
+        self.assertTrue(any("new firm" in r for r in lead.reasons))
+        self.assertIn("9 staff", manager_line(lead, links=False))
+        r = row(lead)
+        self.assertEqual(r["manager_website"], "https://www.hudsonline.example")
+        self.assertEqual(lead.adviser.site, "hudsonline.example")
+        self.assertIn("Fund II", r["earlier_funds"])
+
+    def test_social_site_and_big_manager(self):
+        from fundradar.enrich import Adviser
+        from fundradar.score import apply_enrichment
+        a = Adviser("Big Co", "9", "Registered", state="NY",
+                    website="HTTPS://WWW.LINKEDIN.COM/COMPANY/BIG-CO/", employees=3000, aum=500e9)
+        self.assertEqual(a.site, "LinkedIn")
+        f = fixture("fund_i.xml")
+        f.score, f.reasons, f.adviser = 60.0, ["new fund vehicle"], a
+        apply_enrichment(f, TODAY)
+        self.assertEqual(f.score, 45.0)
+        self.assertTrue(f.reasons[0].startswith("large established manager (3000 staff, $500B AUM)"))
 
 
 if __name__ == "__main__":

@@ -10,7 +10,43 @@ from .score import money
 
 CSV_FIELDS = ["score", "name", "type", "city", "state", "offering", "sold", "remaining",
               "first_sale", "investors", "min_investment", "vehicles", "key_people",
-              "placement_agents", "why", "filed", "form", "sec_link"]
+              "placement_agents", "why", "filed", "form", "sec_link",
+              "manager", "manager_website", "manager_since", "manager_staff", "manager_aum",
+              "manager_funds", "earlier_funds", "manager_sec_profile"]
+
+
+def manager_facts(f: Filing) -> list[str]:
+    """Short facts about the firm behind a fund: ['since 2014', '24 staff', '$1.2B AUM', ...]."""
+    a = f.adviser
+    if a is None:
+        return []
+    out = []
+    if a.since:
+        out.append(f"since {a.since}")
+    if a.employees:
+        out.append(f"{a.employees} staff")
+    if a.aum:
+        out.append(f"{money(a.aum)} AUM")
+    elif a.fund_assets:
+        out.append(f"{money(a.fund_assets)} in funds")
+    if a.private_funds:
+        out.append(f"{a.private_funds} private fund{'s' if a.private_funds != 1 else ''}")
+    return out
+
+
+def fund_mix(f: Filing) -> str:
+    a = f.adviser
+    if a is None or not a.fund_types:
+        return ""
+    return ", ".join(f"{n} {k}" for k, n in sorted(a.fund_types.items(), key=lambda x: -x[1]))
+
+
+def earlier_funds(f: Filing) -> list[str]:
+    out = []
+    for p in f.prior_funds:
+        bits = [x for x in (money(p.offering) if p.offering else "", p.filed[:4]) if x]
+        out.append(f"{p.name}" + (f" ({', '.join(bits)})" if bits else ""))
+    return out
 
 
 def _key_people(f: Filing, limit: int = 3) -> list[str]:
@@ -20,6 +56,7 @@ def _key_people(f: Filing, limit: int = 3) -> list[str]:
 
 
 def row(f: Filing) -> dict[str, str]:
+    a = f.adviser
     return {
         "score": f"{f.score:.0f}", "name": f.name, "type": f.kind, "city": f.city,
         "state": f.state, "offering": money(f.offering),
@@ -30,7 +67,25 @@ def row(f: Filing) -> dict[str, str]:
         "vehicles": str(f.vehicles), "key_people": "; ".join(_key_people(f)),
         "placement_agents": "; ".join(f.placement_agents), "why": "; ".join(f.reasons),
         "filed": f.filed, "form": f.form, "sec_link": f.url,
+        "manager": a.name if a else "", "manager_website": a.href if a else "",
+        "manager_since": str(a.since or "") if a else "",
+        "manager_staff": str(a.employees or "") if a else "",
+        "manager_aum": money(a.aum) if a and a.aum else "",
+        "manager_funds": fund_mix(f), "earlier_funds": "; ".join(earlier_funds(f)),
+        "manager_sec_profile": a.url if a else "",
     }
+
+
+def manager_line(f: Filing, links: bool = True) -> str:
+    """'Staple Street Capital · staplestreetcapital.com · since 2014 · 24 staff' (HTML-escaped when links)."""
+    a = f.adviser
+    if a is None:
+        return ""
+    e = html.escape if links else (lambda x: x)
+    name = (f'<a href="{e(a.url)}" target="_blank" rel="noopener">{e(a.name)}</a>' if links else a.name)
+    site = (f'<a href="{e(a.href)}" target="_blank" rel="noopener">{e(a.site)}</a>'
+            if links and a.site else e(a.site))
+    return " · ".join(x for x in [name, site, *map(e, manager_facts(f))] if x)
 
 
 def write_csv(leads: list[Filing], path: Path) -> None:
@@ -42,13 +97,14 @@ def write_csv(leads: list[Filing], path: Path) -> None:
 
 
 def write_markdown(leads: list[Filing], path: Path, title: str, summary: str, top: int = 15) -> None:
-    lines = [f"# {title}", "", summary, "", "| Score | Fund / company | Type | Raise | First close | Why |",
-             "|---:|---|---|---|---|---|"]
+    lines = [f"# {title}", "", summary, "", "| Score | Fund / company | Type | Raise | First close | Manager | Why |",
+             "|---:|---|---|---|---|---|---|"]
     for f in leads[:top]:
         r = row(f)
         name = r["name"].replace("|", "/")
         lines.append(f"| {r['score']} | [{name}]({r['sec_link']}) | {r['type']} | {r['offering']} | "
-                     f"{r['first_sale']} | {r['why'].replace('|', '/')} |")
+                     f"{r['first_sale']} | {manager_line(f, links=False).replace('|', '/')} | "
+                     f"{r['why'].replace('|', '/')} |")
     path.write_text("\n".join(lines) + "\n")
 
 
@@ -62,16 +118,23 @@ def write_html(leads: list[Filing], path: Path, title: str, summary: str, pitch:
         people = "".join(f"<li>{e(p)}</li>" for p in _key_people(f, 6)) or "<li>None listed</li>"
         reasons = "".join(f"<li>{e(x)}</li>" for x in f.reasons)
         extra = f' <span class="pill">{f.vehicles} vehicles</span>' if f.vehicles > 1 else ""
+        mgr = manager_line(f)
+        mgr_div = f'<div class="mgr">Manager: {mgr}</div>' if mgr else ""
+        mix = fund_mix(f)
+        mgr_box = (f"<b>Manager</b><ul><li>{mgr}</li>" + (f"<li>Runs: {e(mix)}</li>" if mix else "")
+                   + f"<li>{e(f.adviser.kind)} adviser on the SEC's roster</li></ul>") if mgr else ""
+        prior = "".join(f"<li>{e(x)}</li>" for x in earlier_funds(f))
+        prior_box = f"<b>Earlier funds</b><ul>{prior}</ul>" if prior else ""
         rows.append(f"""
-<tr class="lead" data-k="{e(f.kind)}" data-t="{e((f.name + ' ' + f.city + ' ' + r['key_people']).lower())}">
+<tr class="lead" data-k="{e(f.kind)}" data-t="{e((f.name + ' ' + f.city + ' ' + r['key_people'] + ' ' + r['manager']).lower())}">
   <td class="num"><span class="score s{int(f.score // 20)}">{r['score']}</span></td>
   <td><a href="{e(f.url)}" target="_blank" rel="noopener">{e(f.name)}</a>{extra}
-      <div class="sub">{e(f.city)}{', ' + e(f.state) if f.state else ''} · filed {e(f.filed)}</div></td>
+      <div class="sub">{e(f.city)}{', ' + e(f.state) if f.state else ''} · filed {e(f.filed)}</div>{mgr_div}</td>
   <td>{e(f.kind)}</td>
   <td class="num">{e(r['offering'])}<div class="sub">{e(r['remaining'] + ' left') if r['remaining'] else ''}</div></td>
   <td class="nw">{e(r["first_sale"])}</td>
   <td><details><summary>{e(f.reasons[0]) if f.reasons else 'Details'}</summary>
-      <b>Why it's a lead</b><ul>{reasons}</ul><b>People on the filing</b><ul>{people}</ul>
+      <b>Why it's a lead</b><ul>{reasons}</ul>{mgr_box}{prior_box}<b>People on the filing</b><ul>{people}</ul>
       {('<b>Placement agent</b><ul>' + ''.join(f'<li>{e(a)}</li>' for a in f.placement_agents) + '</ul>') if f.placement_agents else ''}
   </details></td>
 </tr>""")
@@ -94,11 +157,12 @@ th{{font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;let
 a{{color:var(--acc);text-decoration:none;font-weight:600}} a:hover{{text-decoration:underline}}
 .score{{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:700;background:var(--line)}}
 .s4,.s5{{background:var(--acc);color:var(--bg)}} .s3{{outline:2px solid var(--acc)}}
+.mgr{{font-size:12px;margin-top:3px}} .mgr a{{font-weight:500}}
 .pill{{font-size:11px;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:4px}}
 details summary{{cursor:pointer}} ul{{margin:4px 0 8px;padding-left:18px}}
 </style></head><body><main>
 <h1>{e(title)}</h1><p class="lede">{e(summary)}{(' ' + e(pitch)) if pitch else ''}</p>
-<div class="bar"><button class="on" data-k="">All</button>{buttons}<input id="q" placeholder="Search name, city or person"></div>
+<div class="bar"><button class="on" data-k="">All</button>{buttons}<input id="q" placeholder="Search name, city, manager or person"></div>
 <div class="wrap"><table><thead><tr><th class="num">Score</th><th>Fund / company</th><th>Type</th><th class="num">Raise</th><th>First close</th><th>Why it's a lead</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table></div>
 <p class="sub">Source: SEC EDGAR Form D filings (public). Scores are a starting point for research, not investment advice.</p>

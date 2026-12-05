@@ -17,6 +17,7 @@ import argparse
 import csv
 import html
 import os
+import re
 import smtplib
 import ssl
 import sys
@@ -27,6 +28,23 @@ from pathlib import Path
 from .profile import load
 
 TOP = 10
+
+
+def _manager(r: dict) -> str:
+    """One line on the firm behind the fund, if enrichment found it."""
+    name = r.get("manager", "")
+    if not name:
+        return ""
+    site = re.sub(r"^https?://(www\.)?", "", r.get("manager_website", "")).rstrip("/")
+    site = "" if site.startswith(("linkedin.", "youtube.", "facebook.", "twitter.", "x.com", "instagram.")) else site
+    bits = [x for x in (site,
+                        f"since {r['manager_since']}" if r.get("manager_since") else "",
+                        f"{r['manager_staff']} staff" if r.get("manager_staff") else "",
+                        f"{r['manager_aum']} AUM" if r.get("manager_aum") else "") if x]
+    e = html.escape
+    return (f"<br><span style='font-size:12px'>Manager: <a href='{e(r.get('manager_sec_profile', ''))}' "
+            f"style='color:#0f766e;text-decoration:none'>{e(name)}</a>"
+            f"{' · ' + e(' · '.join(bits)) if bits else ''}</span>")
 
 
 def _section(profile_path: Path, out: Path) -> tuple[str, str, int, list[Path]]:
@@ -42,7 +60,7 @@ def _section(profile_path: Path, out: Path) -> tuple[str, str, int, list[Path]]:
         f"<tr><td style='padding:6px 8px;text-align:right;font-weight:700'>{e(r['score'])}</td>"
         f"<td style='padding:6px 8px'><a href='{e(r['sec_link'])}' style='color:#0f766e;font-weight:600;"
         f"text-decoration:none'>{e(r['name'])}</a><br><span style='color:#78716c;font-size:12px'>"
-        f"{e(r['type'])} · {e(r['city'])}</span></td>"
+        f"{e(r['type'])} · {e(r['city'])}</span>{_manager(r)}</td>"
         f"<td style='padding:6px 8px;text-align:right;white-space:nowrap'>{e(r['offering'])}</td>"
         f"<td style='padding:6px 8px'>{e(r['why'].split(';')[0])}</td></tr>"
         for r in rows[:TOP])

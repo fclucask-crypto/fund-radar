@@ -47,6 +47,34 @@ is buying now*:
 | **Placement agent** | A serious, marketed raise |
 | **Raise size** (log scale) | Bigger funds, bigger contracts |
 
+## Who's behind the fund
+
+Each fund lead is matched to the firm that runs it, from two more free SEC
+sources:
+
+- **Investment adviser rosters** (Form ADV, published monthly): the manager's
+  website, when it registered with the SEC, staff count, assets under
+  management, and how many private funds it already runs, of what kind.
+- **Fund history** (EDGAR company search): the manager's earlier funds and
+  what each set out to raise, so a lead can say *"Fund II was $150M; this one
+  targets $400M."*
+
+That changes the score:
+
+| Finding | Effect |
+|---|---|
+| This fund is 1.5x+ the last one | **+8**, "growing manager" |
+| Registered with the SEC in the last two years | **+6**, "new firm" |
+| 15 staff or fewer | **+4**, likely to outsource its back office |
+| 500+ staff or $20B+ AUM | **−15**, an established firm that already has its vendors |
+
+Matching is strict: a firm must share the fund's name (or the management
+company named on the filing) and either be in the same state or already run
+the same kind of fund. When it can't tell firms apart, it leaves the manager
+blank rather than guess. Expect a match for roughly half of new fund leads;
+brand-new managers often aren't on the roster yet. Skip this step with
+`--no-enrich`.
+
 Feeder, parallel and offshore vehicles of the same fund (`Fund I`, `Fund I-A`,
 `Fund I (Offshore)`) are folded into one lead so the list isn't padded.
 
@@ -57,7 +85,9 @@ Each run writes three files to `output/`:
 - **`<profile>.html`**: a filterable report. Each lead expands to show why it
   scored, the people named on the filing, and a link to the SEC filing.
 - **`<profile>.csv`**: CRM-ready (score, fund, type, raise, remaining, first
-  close, key people, placement agent, reasons, SEC link).
+  close, key people, placement agent, reasons, SEC link, plus the manager's
+  name, website, founding year, staff, AUM, fund mix, earlier funds and SEC
+  profile link).
 - **`<profile>.md`**: a short brief of the top leads.
 
 ## Profiles
@@ -132,8 +162,10 @@ Repository secrets it uses (**Settings → Secrets and variables → Actions**):
    and placement agents (`fundradar/formd.py`).
 3. **Filter and score.** Applies the profile, scores each filing, and writes a
    reason for every point it awards (`fundradar/score.py`).
-4. **Fold and report.** Merges sibling vehicles and writes the reports
-   (`fundradar/report.py`).
+4. **Fold.** Merges sibling vehicles into one lead.
+5. **Enrich.** Matches each fund to its adviser and earlier funds, and
+   adjusts the score (`fundradar/enrich.py`).
+6. **Report.** Writes the HTML, CSV and Markdown (`fundradar/report.py`).
 
 ## Tests
 

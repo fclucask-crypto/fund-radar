@@ -6,14 +6,16 @@ import re
 from datetime import date
 
 from .formd import Filing, fund_number, manager_key
-from .profile import Profile
+from .profile import DEFAULT_WEIGHTS, Profile
 
 
 def money(v: float | None) -> str:
     if v is None:
         return "Indefinite"
+    if v >= 1e12:
+        return f"${v / 1e12:.1f}T"
     if v >= 1e9:
-        return f"${v / 1e9:.1f}B"
+        return f"${v / 1e9:.0f}B" if v >= 1e10 else f"${v / 1e9:.1f}B"
     if v >= 1e6:
         return f"${v / 1e6:.0f}M" if v >= 1e7 else f"${v / 1e6:.1f}M"
     if v >= 1e3:
@@ -133,6 +135,47 @@ def score(f: Filing, p: Profile, today: date) -> None:
     def rank_reason(r: str) -> int:
         return next((i for i, k in enumerate(order) if r.startswith(k) or k in r.split(":")[0]), len(order))
     f.reasons = sorted(why, key=rank_reason)
+
+
+def apply_enrichment(f: Filing, today: date | None = None) -> None:
+    """Adjust a lead's score with what enrichment learned about its manager."""
+    today = today or date.today()
+    adv, prior, extra = f.adviser, f.prior_funds, []
+    pts = 0.0
+    sized = [p for p in prior if p.offering]
+    if sized and f.offering:
+        last = sized[-1]
+        step = f.offering / last.offering
+        label = f"Fund {last.number}" if last.number else last.name
+        if step >= 1.5:
+            pts += 8
+            extra.append(f"growing manager: {label} was {money(last.offering)}, this one "
+                         f"{money(f.offering)} ({step:.1f}x)")
+        else:
+            extra.append(f"{label} was {money(last.offering)} ({last.filed[:4]})")
+    elif prior:
+        extra.append("earlier funds: " + ", ".join(
+            f"Fund {p.number} ({p.filed[:4]})" if p.filed else f"Fund {p.number}" for p in prior))
+    big = adv is not None and ((adv.aum or 0) >= 20e9 or (adv.employees or 0) >= 500)
+    if big and not any("established" in r for r in f.reasons):
+        pts -= DEFAULT_WEIGHTS["established"]
+        size = ", ".join(x for x in (f"{adv.employees} staff" if adv.employees else "",
+                                     f"{money(adv.aum)} AUM" if adv.aum else "") if x)
+        extra.append(f"large established manager ({size}): likely has its vendors")
+    if adv is not None and not big:
+        if adv.since and adv.since >= today.year - 2:
+            pts += 6
+            extra.append(f"new firm: SEC {adv.kind.lower()} adviser since {adv.since}")
+        if adv.employees is not None and adv.employees <= 15:
+            pts += 4
+            extra.append(f"lean team ({adv.employees} staff): likely to outsource its back office")
+        if adv.private_funds is not None and adv.private_funds <= 2 and not prior:
+            pts += 3
+            extra.append(f"runs {adv.private_funds} private fund{'s' if adv.private_funds != 1 else ''}")
+    if pts or extra:
+        f.score = round(max(0.0, min(100.0, f.score + pts)), 1)
+        strong = [r for r in extra if r.startswith(("growing manager", "new firm", "large established"))]
+        f.reasons = strong + f.reasons + [r for r in extra if r not in strong]
 
 
 def rank(filings: list[Filing], p: Profile, today: date | None = None

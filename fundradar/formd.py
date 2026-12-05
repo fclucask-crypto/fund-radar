@@ -53,6 +53,9 @@ class Filing:
     reasons: list[str] = field(default_factory=list)
     manager: str = ""
     vehicles: int = 1
+    # Filled in by enrichment (fundradar/enrich.py)
+    adviser: object = None             # enrich.Adviser
+    prior_funds: list = field(default_factory=list)   # [enrich.PriorFund]
 
     @property
     def is_fund(self) -> bool:
@@ -113,8 +116,10 @@ def _title(value: str) -> str:
     if value and value.isupper():
         keep = {"LLC", "LP", "L.P.", "LLP", "GP", "USA", "US", "NY", "II", "III", "IV", "VI", "VII",
                 "VIII", "IX", "XI", "XII", "AI", "SPV", "PLC", "LTD.", "CO.", "N.A."}
-        return " ".join(w if w in keep else (w.capitalize() if len(w) > 2 else w.lower())
-                        for w in value.split())
+        roman = re.compile(r"^(?:[IVX]{1,4})(?:-[A-Z])?[,.]?$")
+        initials = re.compile(r"^(?:[A-Z]\.){2,}[,]?$")   # "J.P."
+        return " ".join(w if (w in keep or roman.match(w) or initials.match(w)) else
+                        (w.capitalize() if len(w) > 2 else w.lower()) for w in value.split())
     return value
 
 
@@ -155,7 +160,8 @@ def parse(xml: str | bytes, accession: str = "", filed: str = "") -> Filing:
     for info in _findall(root, "relatedPersonsList/relatedPersonInfo"):
         name = " ".join(p for p in (_text(info, "relatedPersonName/firstName"),
                                     _text(info, "relatedPersonName/middleName"),
-                                    _text(info, "relatedPersonName/lastName")) if p)
+                                    _text(info, "relatedPersonName/lastName"))
+                        if p and p.strip().lower() not in {"n/a", "na", "-", "none"})
         roles = [(r.text or "").strip() for r in
                  _findall(info, "relatedPersonRelationshipList/relationship")]
         filing.people.append(Person(

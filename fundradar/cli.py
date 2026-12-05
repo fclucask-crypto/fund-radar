@@ -10,7 +10,8 @@ from . import formd
 from .edgar import Edgar, UserAgentMissing
 from .profile import load
 from .report import write_csv, write_html, write_markdown
-from .score import money, rank
+from .enrich import enrich
+from .score import apply_enrichment, money, rank
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -22,6 +23,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-o", "--out", default="output", help="output folder (default output)")
     ap.add_argument("--top", type=int, default=15, help="leads to print")
     ap.add_argument("--cache", default=".cache", help="download cache folder")
+    ap.add_argument("--no-enrich", action="store_true",
+                    help="skip manager background (adviser data and fund history)")
     args = ap.parse_args(argv)
 
     profile = load(args.profile)
@@ -50,6 +53,15 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             bad += 1
     leads, dropped = rank(filings, profile, end)
+    if not args.no_enrich and any(f.is_fund for f in leads):
+        print(f"  Looking up the managers behind {sum(f.is_fund for f in leads)} funds ...", file=sys.stderr)
+        enrich(leads, sec)
+        for f in leads:
+            apply_enrichment(f, end)
+        leads.sort(key=lambda f: -f.score)
+        found = sum(1 for f in leads if f.adviser is not None)
+        hist = sum(1 for f in leads if f.prior_funds)
+        print(f"  Matched {found} to an SEC adviser record; found earlier funds for {hist}.", file=sys.stderr)
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

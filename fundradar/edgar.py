@@ -70,7 +70,8 @@ class Edgar:
                 time.sleep(wait)
             self._last = time.monotonic()
 
-    def get(self, url: str, cache_name: str | None = None, retries: int = 3) -> bytes | None:
+    def get(self, url: str, cache_name: str | None = None, retries: int = 3,
+            timeout: int = 30) -> bytes | None:
         """GET with caching. Returns None for 404 (e.g. no index on a holiday)."""
         target = self.cache / cache_name if cache_name else None
         if target and target.exists():
@@ -80,7 +81,7 @@ class Edgar:
             req = urllib.request.Request(url, headers={"User-Agent": self.ua,
                                                        "Accept-Encoding": "identity"})
             try:
-                with urllib.request.urlopen(req, timeout=30) as resp:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
                     body = resp.read()
                 break
             except urllib.error.HTTPError as e:

@@ -1,0 +1,30 @@
+# Venture-backed operating companies in New York that just raised.
+#
+# Who buys from this list: B2B software sold to fresh startups -- banking and
+# spend management, payroll, HR, legal, security and compliance. A startup that
+# just closed a round is hiring and buying.
+
+[profile]
+name = "NYC startups that just raised"
+pitch = "Best for selling banking, spend, payroll, HR or security software to funded startups."
+
+[filters]
+states = ["NY"]
+kinds = ["Other Technology", "Computers", "Telecommunications", "Other Banking and Financial Services",
+         "Investing", "Insurance", "Other Health Care", "Biotechnology", "Retailing", "Business Services",
+         "Other"]
+min_offering = 2_000_000
+include_indefinite = false
+amendments = false
+max_first_sale_age_days = 120
+exclude_name_keywords = ["real estate", "realty", "property", "properties", "spv", "fund"]
+
+[weights]
+# Startups don't have "Fund I" numbers or 3(c)(7) investors; lean on size and recency
+first_fund = 0
+institutional = 0
+size = 40
+early = 25
+new_vehicle = 10
+still_raising = 15
+placement_agent = 5

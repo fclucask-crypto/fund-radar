@@ -1,0 +1,124 @@
+# Fund Radar
+
+**Turn new SEC Form D filings into a ranked list of sales prospects.**
+
+Every private fund and startup that raises money in the US must file a
+[Form D](https://www.sec.gov/resources-small-businesses/exempt-offerings/filing-form-d-notice)
+with the SEC within 15 days of its first sale. The filings are public and
+structured: who is raising, how much, how much is left, when the first close
+happened, the investor type, and the executives behind it.
+
+Sales teams that sell to new funds (fund administrators, fund banking, LP
+portals, cap-table and research software, data providers, law and audit firms)
+mostly read these by hand. Fund Radar reads every new filing, keeps the ones
+that fit a target profile, scores them, and explains each lead in plain English.
+
+```
+$ python -m fundradar profiles/new-funds-ny.toml --days 7
+
+  92  Hudson Line Capital Fund I, L.P.        Private Equity Fund   $250M  New York
+      first fund (Fund I): a new manager building its back office
+      $190M still to raise · first close 2026-11-20 · institutional investors (3(c)(7))
+      placement agent: Park Lane Placement LLC · 2 vehicles (main fund + offshore feeder)
+```
+
+*(Example uses the fictional fund in the test fixtures.)*
+
+## Why a new fund is a good lead
+
+A fund that just held its first close has to stand up its whole back office in
+the following months: administrator, bank accounts, audit, LP reporting,
+compliance, research tools. Fund Radar weights the signals that say *this one
+is buying now*:
+
+| Signal | Why it matters |
+|---|---|
+| **Fund I** (or a newly formed vehicle) | First-time managers have no incumbent vendors |
+| **First close in the last 120 days** | The buying window is open |
+| **Money still to raise** | Actively fundraising; needs investor-facing tools |
+| **3(c)(7) or $1M+ minimum** | Institutional investors expect institutional infrastructure |
+| **Placement agent** | A serious, marketed raise |
+| **Raise size** (log scale) | Bigger funds, bigger contracts |
+
+Feeder, parallel and offshore vehicles of the same fund (`Fund I`, `Fund I-A`,
+`Fund I (Offshore)`) are folded into one lead so the list isn't padded.
+
+## Output
+
+Each run writes three files to `output/`:
+
+- **`<profile>.html`**: a filterable report. Each lead expands to show why it
+  scored, the people named on the filing, and a link to the SEC filing.
+- **`<profile>.csv`**: CRM-ready (score, fund, type, raise, remaining, first
+  close, key people, placement agent, reasons, SEC link).
+- **`<profile>.md`**: a short brief of the top leads.
+
+## Profiles
+
+A profile is a small TOML file that says who counts as a lead:
+
+```toml
+[filters]
+states = ["NY"]
+kinds = ["Private Equity Fund", "Venture Capital Fund", "Hedge Fund"]
+min_offering = 10_000_000
+max_first_sale_age_days = 180
+exclude_name_keywords = ["real estate", "co-invest", "spv"]
+
+[kind_bonus]
+"Private Equity Fund" = 5
+```
+
+Two are included:
+
+- `profiles/new-funds-ny.toml`: new PE, VC and hedge funds in New York.
+- `profiles/startups-raising-ny.toml`: NYC startups that just closed a round
+  (for selling banking, payroll, HR or security software).
+
+## Setup
+
+Python 3.11+, standard library only. No API key needed.
+
+The SEC asks automated tools to identify themselves with a contact email and
+to stay under 10 requests a second. Set the email once:
+
+```bash
+export SEC_USER_AGENT="Fund Radar you@example.com"
+```
+
+Then run:
+
+```bash
+python -m fundradar profiles/new-funds-ny.toml --days 7
+```
+
+Downloads are cached in `.cache/`, so re-running or widening the window only
+fetches what's new. A week of filings is roughly 1,000–2,000 documents, and
+the first run takes a few minutes at the SEC's rate limit.
+
+## How it works
+
+1. **Index.** Reads EDGAR's daily form index for each business day in the
+   window and keeps `D` filings (`D/A` amendments optional).
+2. **Parse.** Downloads each filing's `primary_doc.xml` and extracts the
+   issuer, fund type, offering amounts, dates, exemptions, related persons
+   and placement agents (`fundradar/formd.py`).
+3. **Filter and score.** Applies the profile, scores each filing, and writes a
+   reason for every point it awards (`fundradar/score.py`).
+4. **Fold and report.** Merges sibling vehicles and writes the reports
+   (`fundradar/report.py`).
+
+## Tests
+
+```bash
+python -m pytest -q
+```
+
+The tests use fictional Form D filings in `tests/fixtures/` and a fake SEC
+client, so they run offline.
+
+## Notes
+
+Form D data is self-reported by the filer and public. "Indefinite" offering
+sizes are common for hedge funds. Scores are a starting point for research,
+not investment advice.

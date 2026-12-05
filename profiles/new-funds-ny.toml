@@ -1,0 +1,26 @@
+# New private funds raising in New York.
+#
+# Who buys from this list: anyone selling to newly launched PE, VC and hedge
+# funds -- fund administrators, fund banking (Mercury, Brex, Ramp), LP portal
+# and cap-table software (Carta), AI research tools (Rogo), data (PitchBook),
+# legal and audit firms. A new fund has to stand up its whole back office in
+# the months after its first close, which is when it buys.
+
+[profile]
+name = "New private funds raising in New York"
+pitch = "Best for selling fund admin, banking, software or data to newly launched managers."
+
+[filters]
+states = ["NY"]
+kinds = ["Private Equity Fund", "Venture Capital Fund", "Hedge Fund", "Other Investment Fund"]
+min_offering = 10_000_000
+include_indefinite = true      # hedge funds often file "Indefinite"
+amendments = false             # new raises only
+max_first_sale_age_days = 180
+# Real estate, single-asset and co-invest SPVs rarely buy fund software
+exclude_name_keywords = ["real estate", "realty", "property", "properties", "co-invest",
+                         "coinvest", "spv", "series ", "a series of"]
+
+[kind_bonus]
+"Private Equity Fund" = 5
+"Venture Capital Fund" = 5

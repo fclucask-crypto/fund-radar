@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<edgarSubmission xmlns="http://www.sec.gov/edgar/formd">
+  <submissionType>D</submissionType>
+  <primaryIssuer>
+    <cik>0009990003</cik>
+    <entityName>Bowery Macro Master Fund Ltd.</entityName>
+    <issuerAddress><city>NEW YORK</city><stateOrCountry>NY</stateOrCountry></issuerAddress>
+    <entityType>Corporation</entityType>
+    <yearOfInc><withinFiveYears>true</withinFiveYears><value>2025</value></yearOfInc>
+  </primaryIssuer>
+  <offeringData>
+    <industryGroup><industryGroupType>Pooled Investment Fund</industryGroupType>
+      <investmentFundInfo><investmentFundType>Hedge Fund</investmentFundType></investmentFundInfo></industryGroup>
+    <federalExemptionsExclusions><item>06b</item><item>3C.1</item></federalExemptionsExclusions>
+    <typeOfFiling><newOrAmendment><isAmendment>false</isAmendment></newOrAmendment>
+      <dateOfFirstSale><yetToOccur>true</yetToOccur></dateOfFirstSale></typeOfFiling>
+    <minimumInvestmentAccepted>250000</minimumInvestmentAccepted>
+    <offeringSalesAmounts><totalOfferingAmount>Indefinite</totalOfferingAmount><totalAmountSold>0</totalAmountSold><totalRemaining>Indefinite</totalRemaining></offeringSalesAmounts>
+    <investors><totalNumberAlreadyInvested>0</totalNumberAlreadyInvested></investors>
+  </offeringData>
+</edgarSubmission>

@@ -1,0 +1,14 @@
+Description:           Daily Index of EDGAR Dissemination Feed by Form Type
+Last Data Received:    December 1, 2026
+Comments:              webmaster@sec.gov
+Anonymous FTP:         ftp://ftp.sec.gov/edgar/
+ 
+ 
+ 
+ 
+Form Type   Company Name                                                  CIK         Date Filed  File Name
+---------------------------------------------------------------------------------------------------------------------------------------------
+10-K        ACME CORP                                                     1234567     20261201    edgar/data/1234567/0001234567-26-000001.txt
+D           Hudson Line Capital Fund I, L.P.                              9990001     20261201    edgar/data/9990001/0009990001-26-000001.txt
+D/A         Lone Star Ventures Fund III, L.P.                             9990004     20261201    edgar/data/9990004/0009990004-26-000002.txt
+D           Ledgerly, Inc.                                                9990005     20261201    edgar/data/9990005/0009990005-26-000003.txt

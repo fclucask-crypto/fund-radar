@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<edgarSubmission>
+  <submissionType>D/A</submissionType>
+  <primaryIssuer><cik>0009990004</cik><entityName>Lone Star Ventures Fund III, L.P.</entityName>
+    <issuerAddress><city>AUSTIN</city><stateOrCountry>TX</stateOrCountry></issuerAddress>
+    <yearOfInc><withinFiveYears>true</withinFiveYears><value>2024</value></yearOfInc></primaryIssuer>
+  <offeringData>
+    <industryGroup><industryGroupType>Pooled Investment Fund</industryGroupType>
+      <investmentFundInfo><investmentFundType>Venture Capital Fund</investmentFundType></investmentFundInfo></industryGroup>
+    <typeOfFiling><newOrAmendment><isAmendment>true</isAmendment></newOrAmendment>
+      <dateOfFirstSale><value>2024-06-01</value></dateOfFirstSale></typeOfFiling>
+    <offeringSalesAmounts><totalOfferingAmount>75000000</totalOfferingAmount><totalAmountSold>70000000</totalAmountSold><totalRemaining>5000000</totalRemaining></offeringSalesAmounts>
+  </offeringData>
+</edgarSubmission>

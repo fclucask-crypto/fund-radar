@@ -1,0 +1,143 @@
+"""Filter Form D filings to a profile, score them, and fold sibling vehicles."""
+from __future__ import annotations
+
+import math
+from datetime import date
+
+from .formd import Filing, fund_number, manager_key
+from .profile import Profile
+
+
+def money(v: float | None) -> str:
+    if v is None:
+        return "Indefinite"
+    if v >= 1e9:
+        return f"${v / 1e9:.1f}B"
+    if v >= 1e6:
+        return f"${v / 1e6:.0f}M" if v >= 1e7 else f"${v / 1e6:.1f}M"
+    if v >= 1e3:
+        return f"${v / 1e3:.0f}K"
+    return f"${v:.0f}"
+
+
+def _days_since(iso: str, today: date) -> int | None:
+    try:
+        return (today - date.fromisoformat(iso)).days
+    except ValueError:
+        return None
+
+
+def reject_reason(f: Filing, p: Profile, today: date) -> str | None:
+    if f.is_amendment and not p.amendments:
+        return "amendment"
+    if p.states and f.state not in p.states:
+        return "outside target states"
+    if p.kinds and f.kind.lower() not in p.kinds:
+        return "not a target type"
+    name = f.name.lower()
+    if any(k in name for k in p.exclude_name_keywords):
+        return "excluded name"
+    if f.offering is None:
+        if not p.include_indefinite:
+            return "indefinite size"
+    else:
+        if f.offering < p.min_offering:
+            return "too small"
+        if p.max_offering and f.offering > p.max_offering:
+            return "too large"
+    if p.max_first_sale_age_days is not None and f.first_sale:
+        age = _days_since(f.first_sale, today)
+        if age is not None and age > p.max_first_sale_age_days:
+            return "raise started too long ago"
+    return None
+
+
+def score(f: Filing, p: Profile, today: date) -> None:
+    w, pts, why = p.weights, 0.0, []
+
+    # Size: log scale from the profile minimum (or $1M) up to $1B
+    size = f.offering if f.offering is not None else f.sold
+    if size:
+        lo = max(p.min_offering, 1e6)
+        frac = min(1.0, max(0.0, math.log(size / lo) / math.log(1e9 / lo))) if size > lo else 0.0
+        pts += w["size"] * (0.3 + 0.7 * frac)
+        why.append(f"{money(f.offering)} raise" + (f", {money(f.sold)} in so far" if f.sold else ""))
+    elif f.offering is None:
+        pts += w["size"] * 0.4   # open-ended (common for hedge funds)
+        why.append("open-ended raise")
+
+    num = fund_number(f.name)
+    if num == 1:
+        pts += w["first_fund"]
+        why.append("first fund (Fund I): a new manager building its back office")
+    elif num is None and f.is_fund and f.recently_formed:
+        pts += w["first_fund"] * 0.5
+        why.append("new fund vehicle")
+    elif num and num >= 2:
+        pts += w["first_fund"] * 0.25
+        why.append(f"established manager raising Fund {num}")
+
+    if f.year_of_inc and f.year_of_inc >= today.year - 1:
+        pts += w["new_vehicle"]
+        why.append(f"entity formed {f.year_of_inc}")
+
+    if f.offering is None or (f.remaining or 0) > 0:
+        left = f.remaining if f.offering is not None else None
+        frac = (left / f.offering) if (f.offering and left is not None) else 0.6
+        pts += w["still_raising"] * min(1.0, frac)
+        if left:
+            why.append(f"{money(left)} still to raise")
+
+    if f.first_sale:
+        age = _days_since(f.first_sale, today)
+        if age is not None and age <= 120:
+            pts += w["early"] * (1 - age / 120)
+            why.append(f"first close {f.first_sale}" if f.is_fund else f"first sale {f.first_sale}")
+    elif f.is_fund:
+        pts += w["early"] * 0.8
+        why.append("pre-launch: no sales yet")
+
+    if "3C.7" in f.exemptions or (f.min_investment or 0) >= 1e6:
+        pts += w["institutional"]
+        why.append("institutional investors (3(c)(7))" if "3C.7" in f.exemptions
+                   else f"{money(f.min_investment)} minimum")
+
+    if f.placement_agents:
+        pts += w["placement_agent"]
+        why.append("placement agent: " + ", ".join(f.placement_agents[:2]))
+
+    bonus = p.kind_bonus.get(f.kind.lower(), 0)
+    pts += bonus
+    f.score = round(min(100.0, pts), 1)
+    f.reasons = why
+
+
+def rank(filings: list[Filing], p: Profile, today: date | None = None
+         ) -> tuple[list[Filing], dict[str, int]]:
+    today = today or date.today()
+    dropped: dict[str, int] = {}
+    kept: list[Filing] = []
+    seen: set[str] = set()
+    for f in filings:
+        if f.accession and f.accession in seen:
+            continue
+        seen.add(f.accession)
+        why = reject_reason(f, p, today)
+        if why:
+            dropped[why] = dropped.get(why, 0) + 1
+            continue
+        score(f, p, today)
+        f.manager = manager_key(f.name)
+        kept.append(f)
+
+    # Fold feeder / parallel / offshore vehicles of the same fund into one lead
+    kept.sort(key=lambda f: (-f.score, f.filed))
+    leads: dict[tuple[str, str], Filing] = {}
+    for f in kept:
+        k = (f.manager, f.state)
+        if k in leads:
+            leads[k].vehicles += 1
+            dropped["sibling vehicle"] = dropped.get("sibling vehicle", 0) + 1
+        else:
+            leads[k] = f
+    return list(leads.values()), dropped

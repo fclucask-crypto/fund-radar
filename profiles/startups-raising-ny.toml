@@ -11,7 +11,7 @@ pitch = "Best for selling banking, spend, payroll, HR or security software to fu
 [filters]
 states = ["NY"]
 kinds = ["Other Technology", "Computers", "Telecommunications", "Other Banking and Financial Services",
-         "Investing", "Insurance", "Other Health Care", "Biotechnology", "Retailing", "Business Services",
+         "Insurance", "Other Health Care", "Biotechnology", "Retailing", "Business Services",
          "Other"]
 min_offering = 2_000_000
 include_indefinite = false

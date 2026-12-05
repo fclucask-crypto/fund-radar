@@ -69,7 +69,7 @@ def write_html(leads: list[Filing], path: Path, title: str, summary: str, pitch:
       <div class="sub">{e(f.city)}{', ' + e(f.state) if f.state else ''} · filed {e(f.filed)}</div></td>
   <td>{e(f.kind)}</td>
   <td class="num">{e(r['offering'])}<div class="sub">{e(r['remaining'] + ' left') if r['remaining'] else ''}</div></td>
-  <td>{e(r['first_sale'])}</td>
+  <td class="nw">{e(r["first_sale"])}</td>
   <td><details><summary>{e(f.reasons[0]) if f.reasons else 'Details'}</summary>
       <b>Why it's a lead</b><ul>{reasons}</ul><b>People on the filing</b><ul>{people}</ul>
       {('<b>Placement agent</b><ul>' + ''.join(f'<li>{e(a)}</li>' for a in f.placement_agents) + '</ul>') if f.placement_agents else ''}
@@ -90,7 +90,7 @@ input{{flex:1;min-width:180px;border:1px solid var(--line);background:var(--card
 .wrap{{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}}
 table{{border-collapse:collapse;width:100%}} th,td{{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}}
 th{{font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.03em}}
-.num{{text-align:right;white-space:nowrap}} .sub{{color:var(--mut);font-size:12px}}
+.num{{text-align:right;white-space:nowrap}} .nw{{white-space:nowrap}} .sub{{color:var(--mut);font-size:12px}}
 a{{color:var(--acc);text-decoration:none;font-weight:600}} a:hover{{text-decoration:underline}}
 .score{{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:700;background:var(--line)}}
 .s4,.s5{{background:var(--acc);color:var(--bg)}} .s3{{outline:2px solid var(--acc)}}

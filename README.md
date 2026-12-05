@@ -103,6 +103,26 @@ Downloads are cached in `.cache/`, so re-running or widening the window only
 fetches what's new. A week of filings is roughly 1,000–2,000 documents, and
 the first run takes a few minutes at the SEC's rate limit.
 
+## Run it on GitHub (no install)
+
+The workflow in `.github/workflows/weekly.yml` runs Fund Radar on GitHub's
+servers:
+
+- **Every Monday morning** it reads the past week's filings and emails the top
+  leads, with the full reports attached.
+- **Any time:** on the **Actions** tab, choose **Fund Radar → Run workflow**,
+  pick how many days to read, and download the reports from the finished run
+  (under *Artifacts*).
+
+Repository secrets it uses (**Settings → Secrets and variables → Actions**):
+
+| Secret | What it is |
+|---|---|
+| `SEC_CONTACT_EMAIL` | Contact email the SEC requires from automated tools (required) |
+| `SMTP_USER` | Gmail address that sends the email (optional; no email without it) |
+| `SMTP_PASSWORD` | A Gmail [app password](https://myaccount.google.com/apppasswords) |
+| `DIGEST_TO` | Where to send it, if not `SMTP_USER` (optional) |
+
 ## How it works
 
 1. **Index.** Reads EDGAR's daily form index for each business day in the

@@ -176,5 +176,24 @@ class EndToEnd(unittest.TestCase):
             self.assertEqual(len((out / "r.csv").read_text().strip().splitlines()), 2)
 
 
+class Email(unittest.TestCase):
+    def test_builds_digest_with_attachments(self):
+        from fundradar.emailer import build
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            prof = ROOT / "profiles/new-funds-ny.toml"
+            leads, _ = rank([fixture("fund_i.xml", "e1")], load(prof), TODAY)
+            write_html(leads, out / "new-funds-ny.html", "t", "s")
+            write_csv(leads, out / "new-funds-ny.csv")
+            write_markdown(leads, out / "new-funds-ny.md", "t", "1 lead this week")
+            msg = build([prof], out, "from@example.com", "to@example.com")
+            self.assertIn("1 new leads", msg["Subject"])
+            names = [a.get_filename() for a in msg.iter_attachments()]
+            self.assertEqual(len(names), 2)
+            body = msg.get_body(("html",)).get_content()
+            self.assertIn("Hudson Line Capital Fund I", body)
+            self.assertIn("first fund", body)
+
+
 if __name__ == "__main__":
     unittest.main()

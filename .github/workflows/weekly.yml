@@ -1,0 +1,72 @@
+name: Fund Radar
+
+on:
+  schedule:
+    # Mondays at 12:43 UTC: 7:43 a.m. in New York in winter, 8:43 in summer.
+    # Scheduled runs can start a few minutes late when GitHub is busy.
+    - cron: "43 12 * * 1"
+  # The "Run workflow" button on the Actions tab
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "How many days of filings to read"
+        type: number
+        default: 7
+      send_email:
+        description: "Email the results"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fund-radar
+  cancel-in-progress: false
+
+jobs:
+  radar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DAYS: ${{ inputs.days || 7 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run tests
+        run: python3 -m unittest discover -s tests
+
+      # Keeps downloaded SEC filings between runs, so each week only fetches what's new
+      - name: Restore download cache
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: sec-${{ github.run_id }}
+          restore-keys: sec-
+
+      - name: Read SEC filings
+        env:
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+        run: |
+          if [ -z "$SEC_CONTACT_EMAIL" ]; then
+            echo "::error::Add the repository secret SEC_CONTACT_EMAIL (the SEC requires a contact email)."
+            exit 1
+          fi
+          export SEC_USER_AGENT="Fund Radar $SEC_CONTACT_EMAIL"
+          python3 -m fundradar profiles/new-funds-ny.toml --days "$DAYS" --top 15
+          python3 -m fundradar profiles/startups-raising-ny.toml --days "$DAYS" --top 10
+
+      - name: Save reports as a download
+        uses: actions/upload-artifact@v4
+        with:
+          name: fund-radar-reports
+          path: output/
+          retention-days: 30
+
+      - name: Email the results
+        if: ${{ github.event_name == 'schedule' || inputs.send_email }}
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          DIGEST_TO: ${{ secrets.DIGEST_TO }}
+        run: python3 -m fundradar.emailer profiles/new-funds-ny.toml profiles/startups-raising-ny.toml -o output

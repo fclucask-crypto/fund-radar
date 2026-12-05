@@ -16,10 +16,12 @@ that fit a target profile, scores them, and explains each lead in plain English.
 ```
 $ python -m fundradar profiles/new-funds-ny.toml --days 7
 
-  92  Hudson Line Capital Fund I, L.P.        Private Equity Fund   $250M  New York
-      first fund (Fund I): a new manager building its back office
-      $190M still to raise · first close 2026-11-20 · institutional investors (3(c)(7))
-      placement agent: Park Lane Placement LLC · 2 vehicles (main fund + offshore feeder)
+   94  Hudson Line Capital Fund I, L.P.        Private Equity Fund   $250M  New York
+       first fund (Fund I): a new manager building its back office
+       $190M still to raise · first close 2026-11-20 · institutional investors (3(c)(7))
+       placement agent: Park Lane Placement LLC · 2 vehicles (main fund + offshore feeder)
+   51  Bowery Macro Master Fund Ltd.           Hedge Fund       Indefinite  New York
+       open-ended raise · new fund vehicle · pre-launch: no sales yet
 ```
 
 *(Example uses the fictional fund in the test fixtures.)*

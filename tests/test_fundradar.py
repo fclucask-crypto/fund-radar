@@ -142,7 +142,7 @@ class FakeEdgar(Edgar):
              "000999000126000001": "fund_i.xml", "000999000426000002": "amendment_tx.xml",
              "000999000526000003": "startup.xml"}
 
-    def get(self, url, cache_name=None, retries=3):
+    def get(self, url, cache_name=None, retries=3, **kw):
         for key, name in self.files.items():
             if key in url:
                 return (FIX / name).read_bytes()
@@ -244,7 +244,7 @@ class EnrichEdgar(Edgar):
             {"Organization CRD#": "333", "Primary Business Name": "Hudson Ventures LLC", "Main Office State": "CA",
              "Total number of VC funds": "3"}])
 
-    def get(self, url, cache_name=None, retries=3, timeout=30):
+    def get(self, url, cache_name=None, retries=3, **kw):
         if url.endswith("exempt-reporting-advisers"):
             return (f'<a href="{ADV_DIR}ia120126-exempt.zip">x</a><a href="{ADV_DIR}ia120126.zip">y</a>').encode()
         if url.endswith("ia120126.zip"):

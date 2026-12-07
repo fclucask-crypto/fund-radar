@@ -71,7 +71,7 @@ class Edgar:
             self._last = time.monotonic()
 
     def get(self, url: str, cache_name: str | None = None, retries: int = 3,
-            timeout: int = 30) -> bytes | None:
+            timeout: int = 30, missing_403: bool = False) -> bytes | None:
         """GET with caching. Returns None for 404 (e.g. no index on a holiday)."""
         target = self.cache / cache_name if cache_name else None
         if target and target.exists():
@@ -85,7 +85,7 @@ class Edgar:
                     body = resp.read()
                 break
             except urllib.error.HTTPError as e:
-                if e.code == 404:
+                if e.code == 404 or (e.code == 403 and missing_403):
                     return None
                 if e.code == 403:
                     raise RuntimeError(
@@ -109,8 +109,11 @@ class Edgar:
         name = f"form.{day:%Y%m%d}.idx"
         url = f"{ARCHIVES}edgar/daily-index/{day.year}/QTR{qtr}/{name}"
         # Today's index can still grow, so don't cache it.
-        cache = None if day >= date.today() else f"index/{name}"
-        raw = self.get(url, cache)
+        recent = day >= date.today() - timedelta(days=1)
+        cache = None if recent else f"index/{name}"
+        # The SEC answers 403, not 404, for an index it hasn't published yet
+        # (today's appears in the evening), so a recent day can be missing.
+        raw = self.get(url, cache, missing_403=recent)
         return parse_index(raw.decode("latin-1")) if raw else []
 
     def form_d_entries(self, start: date, end: date, amendments: bool = True) -> list[IndexEntry]:

@@ -3,8 +3,12 @@ name: Fund Radar
 on:
   schedule:
     # Mondays at 12:43 UTC: 7:43 a.m. in New York in winter, 8:43 in summer.
-    # Scheduled runs can start a few minutes late when GitHub is busy.
+    # GitHub sometimes starts these late or drops them, so there are backups
+    # (Monday afternoon, Tuesday morning); a backup does nothing if this
+    # week's run already succeeded.
     - cron: "43 12 * * 1"
+    - cron: "43 15 * * 1"
+    - cron: "43 12 * * 2"
   # The "Run workflow" button on the Actions tab
   workflow_dispatch:
     inputs:
@@ -19,13 +23,34 @@ on:
 
 permissions:
   contents: read
+  actions: read     # to see whether this week's run already happened
 
 concurrency:
   group: fund-radar
   cancel-in-progress: false
 
 jobs:
+  # GitHub sometimes starts scheduled runs hours late or skips them, so there
+  # are backup start times. This skips a run if one already succeeded.
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      go: ${{ steps.c.outputs.go }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          since=$(date -u -d "-$(( $(date -u +%u) - 1 )) days" +%F)
+          done=$(gh api "repos/${{ github.repository }}/actions/workflows/weekly.yml/runs?status=success&created=%3E%3D$since&per_page=50" \
+            --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length')
+          echo "Successful runs since $since: $done"
+          if [ "$done" -gt 0 ]; then echo "go=false" >> "$GITHUB_OUTPUT"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
+
   radar:
+    needs: check
+    if: needs.check.outputs.go == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:

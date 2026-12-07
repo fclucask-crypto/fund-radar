@@ -19,7 +19,7 @@ def main(argv: list[str] | None = None) -> int:
                                  description="Turn new SEC Form D filings into a ranked prospect list.")
     ap.add_argument("profile", help="prospect profile (.toml)")
     ap.add_argument("--days", type=int, default=7, help="look back this many days (default 7)")
-    ap.add_argument("--end", help="last filing date to include, YYYY-MM-DD (default today)")
+    ap.add_argument("--end", help="last filing date to include, YYYY-MM-DD (default yesterday)")
     ap.add_argument("-o", "--out", default="output", help="output folder (default output)")
     ap.add_argument("--top", type=int, default=15, help="leads to print")
     ap.add_argument("--cache", default=".cache", help="download cache folder")
@@ -28,7 +28,9 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     profile = load(args.profile)
-    end = date.fromisoformat(args.end) if args.end else date.today()
+    # Default to yesterday: today's SEC index isn't published until evening, and
+    # a Monday run then covers Monday to Sunday with no gaps between weeks.
+    end = date.fromisoformat(args.end) if args.end else date.today() - timedelta(days=1)
     start = end - timedelta(days=args.days - 1)
     try:
         sec = Edgar(args.cache)
